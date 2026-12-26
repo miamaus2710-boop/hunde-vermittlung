@@ -4030,9 +4030,30 @@ document.getElementById("hunde-anfrage-formular")
     height: 100%;
     gap: 12px;
   ">
-    <h2 style="margin: 0; font-size: 20px;">
-      🐾 Beschreibung bearbeiten
-    </h2>
+   <div style="
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+">
+  <h2 style="margin: 0; font-size: 20px;">
+    🐾 Beschreibung bearbeiten
+  </h2>
+
+  <button type="button"
+    onclick="beschreibungUebernehmen()"
+    aria-label="Fenster schließen"
+    style="
+      background: transparent;
+      color: white;
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      padding: 5px 12px;
+      width: auto;
+      margin: 0;
+    ">✕</button>
+</div>
 
     <textarea id="beschreibung-gross" style="
       flex: 1;

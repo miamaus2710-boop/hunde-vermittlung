@@ -2128,6 +2128,12 @@ header p {
     onclick="beschreibungOeffnen()"
     style="min-height: 100px; cursor: pointer;"
   ></textarea>
+      <button type="button"
+  id="beschreibung-mobil-button"
+  onclick="beschreibungOeffnen()">
+  <span>✏️ Beschreibung bearbeiten</span>
+  <span>⤢</span>
+</button>
 <label for="hund-fotos">📷 Hundefotos auswählen</label>
 <input type="file" id="hund-fotos" accept="image/*" multiple>
       <div id="foto-verwaltung">
@@ -4236,6 +4242,33 @@ document.getElementById("beschreibung-editor")
     beschreibungUebernehmen();
   });
 </script>
+<style>
+#beschreibung-mobil-button {
+  display: none;
+}
 
+@media (max-width: 768px), (pointer: coarse) {
+  #hund-beschreibung {
+    display: none !important;
+  }
+
+  #beschreibung-mobil-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 14px;
+    margin: 0;
+    box-sizing: border-box;
+    background: #263b50;
+    color: white;
+    border: 1px solid #49627a;
+    border-radius: 10px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+}
+</style>
+  
 </body>
 </html>

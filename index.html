@@ -2122,8 +2122,12 @@ header p {
   </select>
 </div>
   <label>Beschreibung</label>
-  <textarea id="hund-beschreibung"
-    placeholder="Beschreibe den Hund..."></textarea>
+   <textarea id="hund-beschreibung"
+    placeholder="Zum Vergrößern und Bearbeiten hier antippen..."
+    readonly
+    onclick="beschreibungOeffnen()"
+    style="min-height: 100px; cursor: pointer;"
+  ></textarea>
 <label for="hund-fotos">📷 Hundefotos auswählen</label>
 <input type="file" id="hund-fotos" accept="image/*" multiple>
       <div id="foto-verwaltung">
@@ -4005,5 +4009,76 @@ document.getElementById("hunde-anfrage-formular")
   });
 </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "9a83c3aafcc8437b8e508577d2ce0272"}'></script><!-- End Cloudflare Web Analytics -->
+<dialog id="beschreibung-editor" style="
+  width: 96vw;
+  height: 94dvh;
+  max-width: 96vw;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 15px;
+  box-sizing: border-box;
+  background: #17283b;
+  color: white;
+  border: 1px solid #49627a;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,0.7);
+">
+  <div style="
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 12px;
+  ">
+    <h2 style="margin: 0; font-size: 20px;">
+      🐾 Beschreibung bearbeiten
+    </h2>
+
+    <textarea id="beschreibung-gross" style="
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      box-sizing: border-box;
+      background: #263b50;
+      color: white;
+      padding: 15px;
+      font-size: 16px;
+      line-height: 1.6;
+      border: 1px solid #49627a;
+      border-radius: 10px;
+      resize: none;
+    "></textarea>
+
+    <button type="button"
+      onclick="beschreibungUebernehmen()"
+      style="
+        width: 100%;
+        padding: 15px;
+        background: #70c8f5;
+        color: #102235;
+        font-size: 18px;
+        font-weight: bold;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+      ">✓ Übernehmen</button>
+  </div>
+</dialog>
+
+<script>
+function beschreibungOeffnen() {
+  document.getElementById("beschreibung-gross").value =
+    document.getElementById("hund-beschreibung").value;
+
+  document.getElementById("beschreibung-editor").showModal();
+}
+
+function beschreibungUebernehmen() {
+  document.getElementById("hund-beschreibung").value =
+    document.getElementById("beschreibung-gross").value;
+
+  document.getElementById("beschreibung-editor").close();
+}
+</script>
 </body>
 </html>

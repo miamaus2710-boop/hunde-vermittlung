@@ -3292,6 +3292,14 @@ if (hund.fotos && hund.fotos.length > 0) {
     );
   });
 
+    aktion("Instagram", async () => {
+  try {
+    await navigator.clipboard.writeText(link);
+    alert("Link kopiert! Du kannst ihn jetzt in einer Instagram-Story oder Nachricht einfügen.");
+  } catch {
+    prompt("Kopiere den Link für Instagram:", link);
+  }
+});
   aktion("E-Mail", () => {
     location.href =
       "mailto:?subject=" + encodeURIComponent(text) +

@@ -3138,6 +3138,8 @@ if (hund.fotos && hund.fotos.length > 0) {
 
   const beschreibung = document.createElement("p");
   beschreibung.textContent = hund.beschreibung || "";
+  beschreibung.style.whiteSpace = "pre-wrap";
+beschreibung.style.overflowWrap = "anywhere";
 
  const datenblatt = document.createElement("div");
 

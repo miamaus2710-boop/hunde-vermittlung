@@ -2823,37 +2823,116 @@ inhalt.append(status, alter, geschlecht, groesse);
   });
 
 }
-const navigationHunde = new Map();
-let navigationWiederherstellung = false;
 
-history.replaceState({
-  ...(history.state || {}),
-  hundeAnsicht: "liste",
-  hundeId: null
-}, "");
+let navigationVersion = 0;
+const hundeSeitentitel = document.title;
 
-window.addEventListener("popstate", function(event) {
-  navigationWiederherstellung = true;
+function hundProfilURL(hund) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("hund", String(hund.id));
+  return url.href;
+}
+
+function hundNavigationURL(hund = null) {
+  const url = new URL(location.href);
+  url.searchParams.delete("hund");
+
+  if (hund?.sichtbar === true) {
+    url.searchParams.set("hund", String(hund.id));
+  }
+
+  return url;
+}
+
+async function ladeHundAusURL(erstaufruf = false) {
+  const version = ++navigationVersion;
+  const urlId = new URL(location.href).searchParams.get("hund");
+
+  const intern = !erstaufruf && urlId === null &&
+    history.state?.hundeIntern === true;
+
+  const id = urlId ??
+    (intern ? history.state.hundeId : null);
+
+  if (id === null) {
+    zurStartseite(true);
+    return;
+  }
 
   try {
-    const hund = navigationHunde.get(event.state?.hundeId);
+    let abfrage = supabaseClient
+      .from("hunde")
+      .select("*")
+      .eq("id", id);
 
-    if (event.state?.hundeAnsicht === "details" && hund) {
-      zeigeHund(hund);
+    if (intern) {
+      const { data: { user }, error: authFehler } =
+        await supabaseClient.auth.getUser();
+
+      if (authFehler || !user) {
+        throw new Error("Nicht angemeldet");
+      }
+
+      const { data: mitarbeiter, error: rollenFehler } =
+        await supabaseClient
+          .from("mitarbeiter")
+          .select("rolle")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+      if (rollenFehler ||
+          !["admin", "mitarbeiter"].includes(mitarbeiter?.rolle)) {
+        throw new Error("Kein Zugang");
+      }
     } else {
-      zurStartseite(true);
+      abfrage = abfrage.eq("sichtbar", true);
     }
-  } finally {
-    navigationWiederherstellung = false;
+
+    const { data: hund, error } =
+      await abfrage.maybeSingle();
+
+    if (version !== navigationVersion) return;
+
+    if (error || !hund ||
+        (!intern && hund.sichtbar !== true)) {
+      throw new Error("Nicht verfügbar");
+    }
+
+    if (erstaufruf) registriereHundKlick(hund.id);
+
+    zeigeHund(hund, true);
+
+  } catch (fehler) {
+    if (version !== navigationVersion) return;
+
+    zurStartseite(true);
+    alert("Dieses Hundeprofil ist nicht verfügbar.");
   }
+}
+
+window.addEventListener("popstate", () => {
+  ladeHundAusURL();
 });
 
 function zurStartseite(ausVerlauf = false) {
+  ++navigationVersion;
+
   if (!ausVerlauf &&
-      history.state?.hundeAnsicht === "details") {
+      history.state?.hundeAnsicht === "details" &&
+      history.state?.hundeVonListe === true) {
     history.back();
     return;
   }
+
+  history.replaceState({
+    ...(history.state || {}),
+    hundeAnsicht: "liste",
+    hundeId: null,
+    hundeIntern: false,
+    hundeVonListe: false
+  }, "", hundNavigationURL());
+
+  document.title = hundeSeitentitel;
 
   const details = document.getElementById("hundedetails");
   const liste = document.getElementById("hundeliste");
@@ -2861,11 +2940,21 @@ function zurStartseite(ausVerlauf = false) {
   const filter = document.getElementById("hundefilter");
 
   details.hidden = true;
+  details.replaceChildren();
   liste.style.display = "";
-  document.querySelector("main > h2").style.removeProperty("display");
-document.getElementById("hunde-counter").style.removeProperty("display");
-document.querySelector('label[for="hundesortierung"]').style.removeProperty("display");
-document.getElementById("hundesortierung").style.removeProperty("display");
+
+  document.querySelector("main > h2")
+    .style.removeProperty("display");
+
+  document.getElementById("hunde-counter")
+    .style.removeProperty("display");
+
+  document.querySelector('label[for="hundesortierung"]')
+    .style.removeProperty("display");
+
+  document.getElementById("hundesortierung")
+    .style.removeProperty("display");
+
   filterButton.style.display = "";
   filter.hidden = true;
   filter.style.removeProperty("display");
@@ -2873,26 +2962,37 @@ document.getElementById("hundesortierung").style.removeProperty("display");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function zeigeHund(hund) {
-  if (!navigationWiederherstellung) {
-  registriereHundKlick(hund.id);
-}
-  const hundSchluessel = String(hund.id);
-  navigationHunde.set(hundSchluessel, hund);
+function zeigeHund(hund, ausVerlauf = false) {
+  ++navigationVersion;
 
-  if (!navigationWiederherstellung) {
-    const zustand = {
-      ...(history.state || {}),
-      hundeAnsicht: "details",
-      hundeId: hundSchluessel
-    };
+  if (!ausVerlauf) registriereHundKlick(hund.id);
 
-    if (history.state?.hundeAnsicht === "details") {
-      history.replaceState(zustand, "");
-    } else {
-      history.pushState(zustand, "");
-    }
+  const vorher = history.state || {};
+
+  const zustand = {
+    ...vorher,
+    hundeAnsicht: "details",
+    hundeId: String(hund.id),
+    hundeIntern: hund.sichtbar !== true,
+    hundeVonListe: vorher.hundeAnsicht === "details"
+      ? vorher.hundeVonListe === true
+      : !ausVerlauf
+  };
+
+  if (ausVerlauf || vorher.hundeAnsicht === "details") {
+    history.replaceState(
+      zustand, "", hundNavigationURL(hund)
+    );
+  } else {
+    history.pushState(
+      zustand, "", hundNavigationURL(hund)
+    );
   }
+
+  document.title = hund.sichtbar === true
+    ? hund.name + " | " + hundeSeitentitel
+    : hundeSeitentitel;
+
   const details = document.getElementById("hundedetails");
   const liste = document.getElementById("hundeliste");
 
@@ -3143,6 +3243,97 @@ if (hund.fotos && hund.fotos.length > 0) {
 
   aktualisiereBild();
 }
+  if (hund.sichtbar === true) {
+  const link = hundProfilURL(hund);
+  const text = "Schau dir " + (hund.name || "diesen Hund") + " an!";
+
+  const teilen = document.createElement("button");
+  teilen.type = "button";
+  teilen.textContent = "↗ Teilen";
+  teilen.style.cssText =
+    "background:#edf5fc;color:#17324D;border:1px solid #b5cce0;border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer;margin:4px 0;";
+
+  teilen.setAttribute("aria-expanded", "false");
+
+  const teilenZeile = document.createElement("div");
+  teilenZeile.style.textAlign = "right";
+  teilenZeile.append(teilen);
+
+  const panel = document.createElement("div");
+  panel.hidden = true;
+
+  const auswahl = document.createElement("div");
+  auswahl.style.cssText =
+    "display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px;";
+
+  function aktion(label, handler) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.style.cssText =
+      "background:#edf5fc;color:#17324D;border:1px solid #b5cce0;border-radius:10px;padding:12px;cursor:pointer;";
+    button.onclick = handler;
+    auswahl.append(button);
+  }
+
+  aktion("WhatsApp", () => {
+    window.open(
+      "https://wa.me/?text=" +
+      encodeURIComponent(text + "\n" + link),
+      "_blank", "noopener,noreferrer"
+    );
+  });
+
+  aktion("Facebook", () => {
+    window.open(
+      "https://www.facebook.com/sharer/sharer.php?u=" +
+      encodeURIComponent(link),
+      "_blank", "noopener,noreferrer"
+    );
+  });
+
+  aktion("E-Mail", () => {
+    location.href =
+      "mailto:?subject=" + encodeURIComponent(text) +
+      "&body=" + encodeURIComponent(text + "\n\n" + link);
+  });
+
+  if (typeof navigator.share === "function") {
+    aktion("Weitere Apps", async () => {
+      try {
+        await navigator.share({
+          title: hund.name || "Hund",
+          text: text,
+          url: link
+        });
+      } catch (fehler) {
+        if (fehler.name !== "AbortError") {
+          alert("Bitte verwende Link kopieren.");
+        }
+      }
+    });
+  }
+
+  aktion("Link kopieren", async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      alert("Link wurde kopiert!");
+    } catch {
+      prompt("Kopiere diesen Link:", link);
+    }
+  });
+
+  teilen.onclick = () => {
+    panel.hidden = !panel.hidden;
+    teilen.setAttribute(
+      "aria-expanded",
+      String(!panel.hidden)
+    );
+  };
+
+  panel.append(auswahl);
+  details.append(teilenZeile, panel);
+}
   const titel = document.createElement("h2");
   titel.textContent = hund.name;
 
@@ -3293,7 +3484,7 @@ fragenButton.onclick = () => {
 
 details.append(fragenButton);
       supabaseClient.auth.getUser().then(({ data }) => {
-  if (!data.user) return;
+  if (!data.user || !titel.isConnected || details.hidden) return;
 
   const bearbeiten = document.createElement("button");
 bearbeiten.textContent = "✏️ Hund bearbeiten";
@@ -3448,15 +3639,7 @@ loeschen.onclick = async () => {
     );
     speichereFavoriten(lokaleFavoriten);
 
-    details.hidden = true;
-    document.querySelector("main > h2").style.removeProperty("display");
-    document.getElementById("hunde-counter").style.removeProperty("display");
-    document.querySelector('label[for="hundesortierung"]')
-      .style.removeProperty("display");
-    document.getElementById("hundesortierung")
-      .style.removeProperty("display");
-    document.getElementById("hundefilter").style.display = "";
-    document.getElementById("hundeliste").style.display = "";
+zurStartseite(true);
 
     await aktualisiereHundekarten();
   } catch (fehler) {
@@ -3470,6 +3653,7 @@ loeschen.onclick = async () => {
 }
     aktualisiereFavoritenButton();
 aktualisiereHundekarten();
+ladeHundAusURL(true);
   document.getElementById("login-button").onclick = async () => {
   const email = document.getElementById("login-email").value.trim();
   const passwort = document.getElementById("login-passwort").value;
@@ -3564,7 +3748,10 @@ document.getElementById("logout-button").onclick = async () => {
   document.getElementById("login-passwort").value = "";
   document.getElementById("login-meldung").textContent = "";
 
-  button.disabled = false;
+ zurStartseite(true);
+document.getElementById("hunde-formular").hidden = true;
+await aktualisiereHundekarten();
+button.disabled = false;
 };
     async function anmeldungWiederherstellen() {
   const { data: { user } } = await supabaseClient.auth.getUser();
